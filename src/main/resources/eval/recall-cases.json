@@ -1,0 +1,30 @@
+[
+  {"question": "一个消费者组里消费者数量超过分区数会怎么样", "expectedSource": "01-kafka-consumer-group.md"},
+  {"question": "group.id 不同会各自独立消费全量消息吗", "expectedSource": "01-kafka-consumer-group.md"},
+  {"question": "Kafka 能保证跨分区的消息顺序吗", "expectedSource": "01-kafka-consumer-group.md"},
+
+  {"question": "只有一个分区 LAG 一直涨另外两个是 0 是什么原因", "expectedSource": "02-kafka-partition-skew.md"},
+  {"question": "生产者 key 用了固定值导致消息全进一个分区怎么排查", "expectedSource": "02-kafka-partition-skew.md"},
+
+  {"question": "扩到 3 个消费实例时 group.id 要怎么配", "expectedSource": "03-kafka-three-node-upgrade.md"},
+  {"question": "KafkaListener 的 concurrency 写成 3 会有什么问题", "expectedSource": "03-kafka-three-node-upgrade.md"},
+
+  {"question": "MERGE INTO 的 ON 条件没索引为什么会慢", "expectedSource": "04-merge-into-and-disk.md"},
+  {"question": "达梦和 MySQL 的 upsert 语法能混用吗", "expectedSource": "04-merge-into-and-disk.md"},
+  {"question": "机械盘上批量 merge 该怎么攒批", "expectedSource": "04-merge-into-and-disk.md"},
+
+  {"question": "pgvector 的 HNSW 索引是存在内存还是磁盘", "expectedSource": "05-pgvector-capacity.md"},
+  {"question": "500 万条 1024 维向量大概占多少空间", "expectedSource": "05-pgvector-capacity.md"},
+
+  {"question": "pgvector 和 Milvus 到底怎么选", "expectedSource": "06-vector-db-selection.md"},
+  {"question": "为什么说 500 万不是 pgvector 的能力上限", "expectedSource": "06-vector-db-selection.md"},
+
+  {"question": "Ollama 报 forbidden by its access permissions 是端口被占用了吗", "expectedSource": "07-ollama-windows-port.md"},
+  {"question": "Windows 上 11434 端口绑定失败该换到哪个端口", "expectedSource": "07-ollama-windows-port.md"},
+
+  {"question": "本机 7B 纯 CPU 生成速度实测是多少", "expectedSource": "08-ollama-cpu-deployment.md"},
+  {"question": "PowerShell 调 Ollama 中文乱码怎么解决", "expectedSource": "08-ollama-cpu-deployment.md"},
+
+  {"question": "向量检索里 tenant_id 为什么要下推到检索语句", "expectedSource": "09-tenant-isolation.md"},
+  {"question": "字典项 getOptionByDictCode 取值应该取哪个字段", "expectedSource": "09-tenant-isolation.md"}
+]

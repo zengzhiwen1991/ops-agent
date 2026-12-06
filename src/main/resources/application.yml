@@ -1,0 +1,71 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: ops-agent
+  mvc:
+    async:
+      # Tomcat 默认 async timeout 只有 30 s，而本机冷启动 + 3 tok/s 生成可到 3 分钟；
+      # 不调大会导致 SSE 流在 30 s 处被容器掐断。与 SseEmitter(300_000) 保持一致。
+      request-timeout: 300000
+  ai:
+    # 显式指定模型提供方，避免多 starter 场景下的自动装配歧义
+    model:
+      chat: openai
+      embedding: openai
+    openai:
+      # 本机 Ollama 的 OpenAI 兼容端点根路径。starter 会自行拼接 /v1/chat/completions 与 /v1/embeddings，
+      # 因此 base-url 不能再带 /v1，否则变成 /v1/v1/... 返回 404。11434 落在排除端口段 11428-11527，不可用。
+      base-url: http://127.0.0.1:18134
+      # Ollama 不校验该值，填占位即可；接云端 API 时必须替换为真实密钥且走环境变量。
+      api-key: ollama
+      chat:
+        options:
+          model: qwen2.5:7b
+          temperature: 0.2
+          # 纯 CPU 实测 3.00 tok/s，256 token 约需 85 s，限制输出以控制单轮墙钟。
+          max-tokens: 256
+      embedding:
+        options:
+          # 与生成模型相互独立；/api/embed 与 /v1/embeddings 均实测返回 768 维。
+          model: nomic-embed-text
+
+ops:
+  agent:
+    # ReAct 循环 recursionLimit；3 tok/s 下必须限制步数。
+    max-steps: 3
+    # RAG 召回片段数，控制注入上下文的长度。
+    top-k: 2
+    # 相似度阈值。nomic-embed-text 对中文短句打分偏低，0.30 会误杀多轮指代问句，调到 0.15。
+    similarity-threshold: 0.15
+    # 多轮记忆窗口（消息条数）
+    memory-max-messages: 20
+    # 语料切分参数
+    chunk-size: 400
+    min-chunk-size-chars: 120
+    min-chunk-length-to-embed: 20
+    max-num-chunks: 200
+    kb-location: classpath*:kb/*.md
+    # 向量库 JSON 落盘位置；落在工程内，便于回滚
+    store-path: ./target/kb-store.json
+    # simple = 单次 LLM 调用（默认，3 tok/s 下可用）；react = 多步编排演示
+    default-mode: simple
+    # 租户标识，写入 metadata 并在检索时下推过滤
+    tenant-id: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.example.opsagent: INFO
+    org.springframework.ai: INFO

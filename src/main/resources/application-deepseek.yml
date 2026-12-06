@@ -1,0 +1,44 @@
+# ============================================================
+# DeepSeek 云端模型 profile（可选，默认不启用）
+#
+# 启用方式（不要改 application.yml）：
+#   set DEEPSEEK_API_KEY=sk-xxxxxxxx
+#   java -jar target\ops-agent-0.0.1-SNAPSHOT.jar --spring.profiles.active=deepseek
+#
+# 依据 DeepSeek 官方文档 https://api-docs.deepseek.com/ （2026-12-02 核实）：
+#   - OpenAI 兼容 base_url = https://api.deepseek.com
+#   - 官方 curl 路径 = https://api.deepseek.com/chat/completions （不带 /v1）
+#   - 当前模型 deepseek-flash / deepseek-v4-pro；deepseek-chat、deepseek-reasoner 已下线
+#   - DeepSeek 不提供 embeddings 接口，RAG 必须继续用本机 Ollama
+# ============================================================
+
+spring:
+  ai:
+    openai:
+      # 顶层密钥；未设置环境变量时启动即失败，避免静默 401
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: https://api.deepseek.com
+      chat:
+        # starter 默认拼 /v1/chat/completions；DeepSeek 官方示例是 /chat/completions，
+        # 显式改成官方路径，避免依赖 /v1 兼容别名。
+        completions-path: /chat/completions
+        options:
+          model: deepseek-flash
+          temperature: 0.2
+          # 云端速度远快于本机 3 tok/s，可适当放宽；仍设上限控制成本与 RAG 上下文长度
+          max-tokens: 512
+      embedding:
+        # 关键：DeepSeek 没有向量接口，这里把 embedding 单独指回本地 Ollama。
+        # Spring AI 1.1.2 允许 chat / embedding 各自配置 base-url 与 api-key（已由
+        # spring-ai-autoconfigure-model-openai metadata 核实）。
+        base-url: http://127.0.0.1:18134
+        api-key: ollama
+        embeddings-path: /v1/embeddings
+        options:
+          model: nomic-embed-text
+
+ops:
+  agent:
+    # 云端延迟低，ReAct 步数可放宽，但工具调用成功率仍取决于模型能力
+    max-steps: 5
+    default-mode: simple
