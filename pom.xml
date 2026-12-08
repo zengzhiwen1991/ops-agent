@@ -22,6 +22,15 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-ai.version>1.1.2</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.0</spring-ai-alibaba.version>
+
+        <!--
+          本机命令行 Maven 运行在 JDK 8（其他项目仍依赖该环境），不能改全局 JAVA_HOME。
+          这里在项目内把编译/测试工具链钉到 JDK 21：Maven 本体继续用 8，javac 与测试 JVM 用 21。
+          IDE 内构建同样受此配置约束，行为与命令行一致。
+        -->
+        <jdk21.home>D:/Program Files/Java/jdk-21.0.12</jdk21.home>
+        <jdk21.javac>${jdk21.home}/bin/javac.exe</jdk21.javac>
+        <jdk21.java>${jdk21.home}/bin/java.exe</jdk21.java>
     </properties>
 
     <dependencyManagement>
@@ -50,6 +59,17 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- 智能问数：JDBC 模板 + MySQL 驱动（版本由 Spring Boot BOM 管理，不写死版本号） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- 统一走 Ollama 的 OpenAI 兼容端点：chat 与 embedding 共用一个 starter，避免多 starter 自动装配冲突 -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
@@ -72,6 +92,25 @@
 
     <build>
         <plugins>
+            <!-- fork 到 JDK21 的 javac：绕开 Maven 运行环境为 JDK8 时 java.version 覆盖 POM 的问题 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <release>21</release>
+                    <fork>true</fork>
+                    <executable>${jdk21.javac}</executable>
+                    <encoding>${project.build.sourceEncoding}</encoding>
+                </configuration>
+            </plugin>
+            <!-- 测试 JVM 也必须是 21，否则加载 Java21 字节码会 UnsupportedClassVersionError -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <jvm>${jdk21.java}</jvm>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

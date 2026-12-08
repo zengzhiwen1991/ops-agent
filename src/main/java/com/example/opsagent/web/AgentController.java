@@ -78,6 +78,119 @@ public class AgentController {
     }
 
     /**
+     * 智能问答：ReAct 工具编排专用入口。
+     *
+     * <p>与 {@code /chat?mode=react} 的区别：本接口额外返回工具调用轨迹与降级标记，
+     * 供前端展示"过程可见"的 Agent 执行过程；失败时后端已降级 simple 并标记 degraded。</p>
+     */
+    @PostMapping("/react")
+    public ResponseEntity<Object> react(@Valid @RequestBody ChatRequest request) {
+        long start = System.currentTimeMillis();
+        try {
+            return ResponseEntity.ok(agentService.reactDetailed(request.question()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    ErrorResponse.of(String.valueOf(e.getMessage()), start));
+        } catch (Exception e) {
+            log.error("智能问答失败 question={}, elapsedMs={}",
+                    request.question(), System.currentTimeMillis() - start, e);
+            return ResponseEntity.status(502).body(
+                    ErrorResponse.of("智能问答失败，请检查 Ollama 18134", start));
+        }
+    }
+
+    /**
+     * 智能问答：纯大模型多轮对话，不检索知识库、不调用工具。
+     * 一次性返回 JSON，供不支持流式的场景与回归测试使用。
+     */
+    @PostMapping("/free-chat")
+    public ResponseEntity<Object> freeChat(@Valid @RequestBody ChatRequest request) {
+        long start = System.currentTimeMillis();
+        try {
+            return ResponseEntity.ok(agentService.freeChat(request.question(), request.sessionId()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ErrorResponse.of(e.getMessage(), start));
+        } catch (Exception e) {
+            log.error("智能问答失败 question={}, elapsedMs={}",
+                    request.question(), System.currentTimeMillis() - start, e);
+            return ResponseEntity.status(502).body(ErrorResponse.of(
+                    "智能问答失败，请检查 Ollama 18134 端口与模型驻留状态", start));
+        }
+    }
+
+    /**
+     * 智能问答流式：纯大模型对话，SSE 逐块输出。
+     * 事件顺序：meta（模型）→ delta×N（逐块文本）→ done（汇总）或 error。
+     * 与 RAG 的 /stream 独立：不检查知识库就绪状态（本链路不依赖知识库）。
+     */
+    @PostMapping(value = "/free-chat-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter freeChatStream(@Valid @RequestBody ChatRequest request) {
+        long start = System.currentTimeMillis();
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        try {
+            AgentService.StreamContext ctx = agentService.freeChatStream(request.question(), request.sessionId());
+            sendEvent(emitter, "meta", Map.of("model", ctx.model(), "mode", "free", "sessionId", ctx.sessionId()));
+
+            StringBuilder answer = new StringBuilder();
+            AtomicLong firstTokenMs = new AtomicLong(-1L);
+            AtomicInteger chunkCount = new AtomicInteger();
+            AtomicReference<Disposable> subscription = new AtomicReference<>();
+
+            Disposable disposable = ctx.content().subscribe(
+                    chunk -> {
+                        if (firstTokenMs.compareAndSet(-1L, System.currentTimeMillis() - start)) {
+                            log.info("freeChat 首字到达 session={}, firstTokenMs={}", ctx.sessionId(), firstTokenMs.get());
+                        }
+                        chunkCount.incrementAndGet();
+                        answer.append(chunk);
+                        if (!sendEvent(emitter, "delta", Map.of("text", chunk))) {
+                            Disposable d = subscription.get();
+                            if (d != null) { d.dispose(); }
+                        }
+                    },
+                    error -> {
+                        log.error("freeChat 生成失败 session={}, elapsedMs={}",
+                                ctx.sessionId(), System.currentTimeMillis() - start, error);
+                        sendEvent(emitter, "error", Map.of("error",
+                                "模型生成失败：" + String.valueOf(error.getMessage())));
+                        emitter.complete();
+                    },
+                    () -> {
+                        AgentService.StreamStats stats = agentService.stats(ctx.sessionId());
+                        Map<String, Object> done = new LinkedHashMap<>();
+                        done.put("answer", answer.toString());
+                        done.put("model", ctx.model());
+                        done.put("mode", "free");
+                        done.put("degraded", false);
+                        done.put("elapsedMs", System.currentTimeMillis() - start);
+                        done.put("firstTokenMs", Math.max(0L, firstTokenMs.get()));
+                        done.put("chunkCount", chunkCount.get());
+                        done.put("historySize", stats.historySize());
+                        done.put("estimatedTokens", stats.estimatedTokens());
+                        sendEvent(emitter, "done", done);
+                        emitter.complete();
+                        log.info("freeChat 完成 session={}, elapsedMs={}, chunks={}, answerLen={}",
+                                ctx.sessionId(), done.get("elapsedMs"), chunkCount.get(), answer.length());
+                    });
+            subscription.set(disposable);
+            emitter.onCompletion(disposable::dispose);
+            emitter.onTimeout(() -> {
+                log.warn("freeChat SSE 超时，取消订阅 session={}", ctx.sessionId());
+                disposable.dispose();
+                emitter.complete();
+            });
+        } catch (IllegalArgumentException e) {
+            sendEvent(emitter, "error", Map.of("error", e.getMessage()));
+            emitter.complete();
+        } catch (Exception e) {
+            log.error("freeChat SSE 初始化失败 question={}", request.question(), e);
+            sendEvent(emitter, "error", Map.of("error", "流式初始化失败：" + String.valueOf(e.getMessage())));
+            emitter.complete();
+        }
+        return emitter;
+    }
+
+    /**
      * 流式问答：真正解决「3 tok/s 下等 25 s 才看到第一个字」的体验问题。
      * 事件顺序：meta（模型/召回来源）→ delta×N（逐块文本）→ done（汇总）或 error。
      */

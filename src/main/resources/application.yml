@@ -9,6 +9,18 @@ server:
 spring:
   application:
     name: ops-agent
+  # 智能问数数据源。⚠️ 密码必须走环境变量注入；此处默认值仅用于本机开发，生产环境务必覆盖。
+  datasource:
+    url: ${OPS_DB_URL:jdbc:mysql://127.0.0.1:23306/ops_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${OPS_DB_USER:root}
+    password: ${OPS_DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: opsagent-nl2sql-pool
+      maximum-pool-size: 4
+      minimum-idle: 1
+      connection-timeout: 5000
+      validation-timeout: 3000
   mvc:
     async:
       # Tomcat 默认 async timeout 只有 30 s，而本机冷启动 + 3 tok/s 生成可到 3 分钟；

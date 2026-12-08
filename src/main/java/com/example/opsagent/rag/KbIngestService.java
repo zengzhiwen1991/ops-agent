@@ -106,11 +106,15 @@ public class KbIngestService {
                     base.put("tenant_id", props.getTenantId());
 
                     Document sourceDoc = new Document(text, base);
+                    int before = chunks.size();
                     for (Document part : splitter.apply(List.of(sourceDoc))) {
                         Map<String, Object> metadata = new HashMap<>(base);
                         metadata.put("chunk_index", chunks.size());
                         chunks.add(new Document(part.getText(), metadata));
                     }
+                    // 教学要点：chunkSize 决定每块 token 数，直接影响 RAG 召回粒度。
+                    log.debug("[KB] 文档切分 source={}, title={}, chars={}, chunks={}",
+                            source, title, text.length(), chunks.size() - before);
                 }
 
                 // 触发批量 Embedding 并写入向量库

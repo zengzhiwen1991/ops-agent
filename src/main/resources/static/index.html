@@ -208,6 +208,45 @@ button{cursor:pointer;border:0;background:none}
 .send-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .foot-note{text-align:center;font-size:10.5px;color:var(--text3);margin-top:9px}
 
+/* ---------- 智能问数视图 ---------- */
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.hidden{display:none!important}
+.nl2sql-scroll{flex:1;overflow-y:auto;padding:26px 0 10px}
+.nl2sql-scroll::-webkit-scrollbar{width:7px}
+.nl2sql-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}
+.nl2sql-inner{max-width:1000px;margin:0 auto;padding:0 24px}
+.nl2sql-hero{text-align:center;padding:20px 0 18px}
+.nl2sql-hero h1{font-size:22px;margin:12px 0 8px;letter-spacing:.3px}
+.nl2sql-hero p{color:var(--text2);max-width:620px;margin:0 auto 16px;font-size:13px}
+.nl2sql-actions{display:flex;justify-content:center;gap:10px}
+.result-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  padding:16px 18px;box-shadow:var(--shadow-sm);margin-top:22px
+}
+.result-head{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700}
+.sql-box{
+  background:var(--code);border:1px solid var(--border);border-radius:9px;
+  padding:12px 14px;overflow-x:auto;font-size:12px;line-height:1.65;
+  white-space:pre-wrap;word-break:break-word;margin:0;color:var(--text)
+}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:9px}
+.result-table{margin:0;white-space:nowrap}
+.result-table td{font-variant-numeric:tabular-nums}
+.nq-null{color:var(--text3)}
+.trace-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--border)}
+.trace-item:last-child{border-bottom:0}
+.trace-idx{
+  width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;
+  background:var(--soft);color:var(--brand);font-size:11px;font-weight:700
+}
+.trace-body{flex:1;min-width:0}
+.trace-tool{font-size:12.5px;font-weight:700;color:var(--brand)}
+.trace-args{font-size:11.5px;color:var(--text2);margin-top:2px;word-break:break-all}
+.trace-preview{
+  font-size:11.5px;color:var(--text2);background:var(--panel2);border:1px solid var(--border);
+  border-radius:8px;padding:7px 9px;margin-top:5px;white-space:pre-wrap;word-break:break-word
+}
+
 /* ---------- 模态框 ---------- */
 .overlay{
   position:fixed;inset:0;background:rgba(16,22,42,.48);backdrop-filter:blur(3px);
@@ -314,6 +353,11 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
   <div class="main">
     <header class="topbar">
       <button class="hamburger" id="menuBtn"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <div class="segmented" id="entrySeg">
+        <button data-view="rag" class="on">知识库问答</button>
+        <button data-view="smart">智能问答</button>
+        <button data-view="nl2sql">智能问数</button>
+      </div>
       <div class="page-title">运维知识库 RAG 问答<small>Spring AI Alibaba · 本地 Qwen 2.5 7B · 可切换 DeepSeek</small></div>
       <div class="status-pill" id="statusPill"><i class="dot"></i><span>连接中…</span></div>
       <div class="segmented" id="modeSeg">
@@ -324,18 +368,65 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
       <button class="icon-btn" id="themeBtn" title="切换深色/浅色"><svg class="ic" id="themeIcon"><use href="#i-moon"/></svg></button>
     </header>
 
-    <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
+    <div class="view" id="ragView">
+      <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
 
-    <div class="composer">
-      <div class="composer-inner">
-        <div class="composer-box">
-          <textarea id="input" rows="2" placeholder="问一个运维问题，例如：Kafka 分区倾斜怎么排查？"></textarea>
-          <div class="composer-foot">
-            <span class="composer-hint">Enter 发送 · Shift+Enter 换行 · 首次提问本机冷启动可能需 1–2 分钟</span>
-            <button class="send-btn" id="sendBtn"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="composer-box">
+            <textarea id="input" rows="2" placeholder="问一个运维问题，例如：Kafka 分区倾斜怎么排查？"></textarea>
+            <div class="composer-foot">
+              <span class="composer-hint">Enter 发送 · Shift+Enter 换行 · 首次提问本机冷启动可能需 1–2 分钟</span>
+              <button class="send-btn" id="sendBtn"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+            </div>
           </div>
+          <div class="foot-note">回答基于本地 9 篇运维知识库，命中来源与耗时在每条回答下方展示 · 模型可能产生偏差，生产请人工复核</div>
         </div>
-        <div class="foot-note">回答基于本地 9 篇运维知识库，命中来源与耗时在每条回答下方展示 · 模型可能产生偏差，生产请人工复核</div>
+      </div>
+    </div>
+
+    <div class="view" id="smartView" style="display:none">
+      <div class="chat-scroll" id="smartScroll"><div class="chat-inner" id="smartInner"></div></div>
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="composer-box">
+            <textarea id="smartInput" rows="2" placeholder="直接问大模型任意问题，例如：解释一下 TCP 三次握手？"></textarea>
+            <div class="composer-foot">
+              <span class="composer-hint">Enter 发送 · Shift+Enter 换行 · 支持多轮追问 · 本机可能需 1–2 分钟</span>
+              <button class="send-btn" id="smartSendBtn"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+            </div>
+          </div>
+          <div class="foot-note">纯大模型对话：不检索知识库、不调用工具 · 多轮记忆独立隔离 · 模型可能产生偏差，请人工复核</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="nl2sqlView" style="display:none">
+      <div class="nl2sql-scroll" id="nl2sqlScroll">
+        <div class="nl2sql-inner">
+          <div class="nl2sql-hero">
+            <div class="welcome-avatar"><svg class="ic lg"><use href="#i-db"/></svg></div>
+            <h1>智能问数</h1>
+            <p>用自然语言查询运维指标。系统生成只读 SQL 并执行，最多返回 200 行，所有问题与 SQL 都会写入审计日志。</p>
+            <div class="nl2sql-actions">
+              <button class="btn-eval" id="backToRagBtn"><svg class="ic sm"><use href="#i-book"/></svg>RAG 知识库入口</button>
+            </div>
+          </div>
+          <div class="examples" id="nl2sqlExamples"></div>
+          <div id="nl2sqlResult"></div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="composer-box">
+            <textarea id="nl2sqlInput" rows="2" placeholder="问一个数据问题，例如：哪个 Topic 消费堆积最高？"></textarea>
+            <div class="composer-foot">
+              <span class="composer-hint">Enter 发送 · 只读 SELECT · 单次最多 200 行 · 查询超时 5 秒</span>
+              <button class="send-btn" id="nl2sqlSendBtn"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+            </div>
+          </div>
+          <div class="foot-note">数据来自 ops_agent 库 6 张运维指标表 · 生成的 SQL 会在结果区展示，请人工复核</div>
+        </div>
       </div>
     </div>
   </div>
@@ -360,8 +451,10 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
   var $ = function(s){ return document.querySelector(s); };
   var KEY = 'opsagent.v1';
   var state = {
-    sessions: [], currentId: null, mode: 'simple', theme: 'light',
-    busy: false, controller: null, timer: null, config: null, kb: null, modal: null
+    sessions: [], currentId: null, mode: 'simple', theme: 'light', view: 'rag',
+    busy: false, controller: null, timer: null, config: null, kb: null, modal: null,
+    nl2Busy: false, smartBusy: false,
+    smartSessionId: 'smart-default', smartMessages: [], smartController: null, smartTimer: null
   };
 
   /* ---------- 工具 ---------- */
@@ -384,7 +477,8 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
     try {
       localStorage.setItem(KEY, JSON.stringify({
         sessions: state.sessions, currentId: state.currentId,
-        mode: state.mode, theme: state.theme
+        mode: state.mode, theme: state.theme, view: state.view,
+        smartSessionId: state.smartSessionId, smartMessages: state.smartMessages
       }));
     } catch(e){ /* 隐私模式下 localStorage 不可用，忽略 */ }
   }
@@ -397,6 +491,9 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
         state.currentId = d.currentId;
         state.mode = d.mode === 'react' ? 'react' : 'simple';
         state.theme = d.theme === 'dark' ? 'dark' : 'light';
+        state.view = (d.view === 'nl2sql' || d.view === 'smart') ? d.view : 'rag';
+        if (d.smartSessionId) state.smartSessionId = d.smartSessionId;
+        if (Array.isArray(d.smartMessages)) state.smartMessages = d.smartMessages;
       }
     } catch(e){}
     if (!state.sessions.length) newSession(true);
@@ -777,6 +874,248 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
     }).catch(function(e){ toast('重建失败：' + e.message); runEvaluate(); });
   }
 
+  /* ---------- 智能问答（纯大模型多轮对话） ---------- */
+  var SMART_EXAMPLES = [
+    ['直接提问','用通俗的话解释一下 TCP 三次握手？'],
+    ['排查思路','线上服务 CPU 突然飙高，你会怎么排查？'],
+    ['知识问答','Jaeger 链路追踪里的 span 是什么意思？'],
+    ['追问上文','那第二步呢？']
+  ];
+  function smartWelcomeHtml(){
+    return '<div class="welcome">' +
+      '<div class="welcome-avatar">' + icon('i-spark','lg') + '</div>' +
+      '<h1>智能问答</h1>' +
+      '<p>直接对话本地大模型，不检索知识库、不调用工具。支持多轮追问，记忆与知识库会话完全隔离。</p>' +
+      '<div class="nl2sql-actions" style="margin-bottom:16px">' +
+      '<button class="btn-eval" id="smartBackToRagBtn">' + icon('i-book','sm') + 'RAG 知识库入口</button>' +
+      '<button class="btn-eval" id="smartClearBtn">' + icon('i-trash','sm') + '清空对话</button>' +
+      '</div>' +
+      '<div class="examples">' + SMART_EXAMPLES.map(function(e){
+        return '<button class="example" data-sq="' + esc(e[1]) + '">' + icon('i-chat') +
+          '<span><b>' + esc(e[0]) + '</b>' + esc(e[1]) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="tip-line">试试多轮：先问排查思路，再追问 <code>那第二步呢？</code>，观察模型是否记住上文</div>' +
+      '</div>';
+  }
+  function renderSmartChat(){
+    var inner = $('#smartInner');
+    if (!state.smartMessages.length) {
+      inner.innerHTML = smartWelcomeHtml();
+      bindSmartWelcome();
+      return;
+    }
+    inner.innerHTML = state.smartMessages.map(function(m){
+      if (m.role === 'user') {
+        return '<div class="msg user"><div class="avatar">我</div><div class="bubble-wrap">' +
+          '<div class="name">你</div><div class="bubble">' + esc(m.content) + '</div></div></div>';
+      }
+      if (m.pending) {
+        return '<div class="msg" id="smartPending"><div class="avatar">' + icon('i-spark','sm') + '</div>' +
+          '<div class="bubble-wrap"><div class="name">OpsAgent</div><div class="bubble">' +
+          '<div class="thinking"><div class="think-dots"><i></i><i></i><i></i></div>' +
+          '<span id="smartThinkText">模型预填充中…</span>' +
+          '<span class="think-timer" id="smartTimer">0.0 s</span>' +
+          '<button class="abort-btn" id="smartAbortBtn">中止</button></div></div></div></div>';
+      }
+      return '<div class="msg"><div class="avatar">' + icon('i-spark','sm') + '</div>' +
+        '<div class="bubble-wrap"><div class="name">OpsAgent' + (m.error ? ' · 出错了' : '') + '</div>' +
+        '<div class="bubble' + (m.error ? ' error' : '') + '">' + (m.error ? esc(m.content) : md(m.content)) + '</div>' +
+        '<div class="meta"><span class="tag">' + esc(m.model || '') + '</span>' +
+        (m.elapsedMs != null ? '<span class="tag">' + fmtMs(m.elapsedMs) + '</span>' : '') +
+        (m.historySize != null ? '<span class="tag">记忆 ' + m.historySize + ' 条</span>' : '') +
+        '</div></div></div>';
+    }).join('');
+    scrollSmart();
+    if (state.smartBusy) bindSmartPending();
+  }
+  function scrollSmart(){
+    requestAnimationFrame(function(){ var el = $('#smartScroll'); el.scrollTop = el.scrollHeight; });
+  }
+  function bindSmartWelcome(){
+    var back = $('#smartBackToRagBtn');
+    if (back) back.onclick = function(){ applyView('rag'); };
+    var clear = $('#smartClearBtn');
+    if (clear) clear.onclick = clearSmartChat;
+    var exs = $('#smartInner').querySelectorAll('.example');
+    Array.prototype.forEach.call(exs, function(b){
+      b.onclick = function(){ askSmart(b.getAttribute('data-sq')); };
+    });
+  }
+  function bindSmartPending(){
+    var a = $('#smartAbortBtn');
+    if (a) a.onclick = function(){ if (state.smartController) state.smartController.abort(); };
+  }
+  function clearSmartChat(){
+    state.smartMessages = [];
+    state.smartSessionId = 'smart-' + Date.now().toString(36);
+    save(); renderSmartChat(); toast('智能问答对话已清空');
+  }
+  function lastSmartMsg(){ return state.smartMessages[state.smartMessages.length - 1]; }
+  function paintSmartStreaming(){
+    var el = document.querySelector('#smartPending .bubble');
+    if (!el) return;
+    el.innerHTML = '<div class="stream-text">' + md(lastSmartMsg().content) + '<span class="caret"></span></div>' +
+      '<div class="thinking" style="margin-top:9px"><span>模型输出中…</span>' +
+      '<span class="think-timer" id="smartTimer">0.0 s</span>' +
+      '<button class="abort-btn" id="smartAbortBtn">中止</button></div>';
+    bindSmartPending(); scrollSmart();
+  }
+  function askSmart(text){
+    if (state.smartBusy || !text.trim()) return;
+    var q = text.trim();
+    state.smartMessages.push({ role:'user', content:q });
+    state.smartMessages.push({ role:'assistant', content:'', pending:true, model:'', historySize:null });
+    state.smartBusy = true;
+    state.smartController = new AbortController();
+    var started = Date.now();
+    $('#smartInput').value = ''; $('#smartSendBtn').disabled = true;
+    save(); renderSmartChat();
+
+    state.smartTimer = setInterval(function(){
+      var el = $('#smartTimer');
+      if (el) el.textContent = ((Date.now() - started)/1000).toFixed(1) + ' s';
+      var tx = $('#smartThinkText');
+      if (tx) {
+        var sec = (Date.now() - started)/1000;
+        tx.textContent = sec < 8 ? '等待模型首字…' :
+          sec < 40 ? '模型正在预填充上下文（本机约 20–30 s）…' :
+          '仍在预填充，模型冷启动读外接盘可能需 1–2 分钟…';
+      }
+    }, 100);
+
+    function finish(){
+      var m = lastSmartMsg();
+      m.pending = false;
+      if (!m.content) m.content = '（模型未返回内容）';
+      clearInterval(state.smartTimer); state.smartTimer = null;
+      state.smartBusy = false; state.smartController = null;
+      $('#smartSendBtn').disabled = false;
+      save(); renderSmartChat();
+    }
+    function fail(e){
+      var m = lastSmartMsg();
+      m.pending = false; m.error = true;
+      m.content = e.name === 'AbortError' ? '已中止本次请求。'
+        : ('请求失败：' + e.message + '\n请确认后端在 8080 运行、Ollama 在 18134 在线。');
+    }
+
+    var payload = JSON.stringify({ question:q, sessionId:state.smartSessionId });
+    var opts = { method:'POST', signal:state.smartController.signal,
+      headers:{'Content-Type':'application/json; charset=utf-8'}, body:payload };
+    var canStream = typeof ReadableStream !== 'undefined' && !!window.TextDecoder;
+    if (!canStream) {
+      api('/api/agent/free-chat', opts).then(function(r){
+        var m = lastSmartMsg(); m.pending = false; m.content = r.answer || '（模型未返回内容）';
+        m.model = r.model; m.elapsedMs = r.elapsedMs; m.historySize = r.historySize;
+      }).catch(fail).then(finish);
+      return;
+    }
+
+    fetch('/api/agent/free-chat-stream', opts).then(function(res){
+      if (!res.ok) return res.text().then(function(t){ throw new Error('HTTP ' + res.status + ' ' + t.slice(0,200)); });
+      if (!res.body || !res.body.getReader) throw new Error('浏览器不支持流式响应');
+      var reader = res.body.getReader(), decoder = new TextDecoder('utf-8'), buf = '';
+      function pump(){
+        return reader.read().then(function(r){
+          if (r.done) return;
+          buf += decoder.decode(r.value, { stream:true });
+          var parts = buf.split('\n\n');
+          buf = parts.pop();
+          parts.forEach(function(block){
+            parseSseBlock(block, function(name, obj){
+              if (name === 'error') throw new Error(obj.error || '流式返回错误');
+              var m = lastSmartMsg();
+              if (name === 'meta') { m.model = obj.model; }
+              else if (name === 'delta') { m.content += obj.text || ''; paintSmartStreaming(); }
+              else if (name === 'done') {
+                m.content = obj.answer || m.content;
+                m.elapsedMs = obj.elapsedMs; m.historySize = obj.historySize;
+              }
+            });
+          });
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(fail).then(finish);
+  }
+
+  /* ---------- 智能问数 ---------- */
+  var NL2_EXAMPLES = [
+    '哪个 Topic 消费堆积最高？',
+    '磁盘使用率最高的节点是哪个？',
+    'P99 延迟超过 500ms 的服务有哪些？',
+    '还有多少条未恢复的告警？'
+  ];
+  function renderNl2Examples(){
+    $('#nl2sqlExamples').innerHTML = NL2_EXAMPLES.map(function(q){
+      return '<button class="example" data-nq="' + esc(q) + '">' + icon('i-db') +
+        '<span><b>' + esc(q) + '</b>点击直接查询运维指标数据</span></button>';
+    }).join('');
+  }
+  function applyView(view){
+    state.view = (view === 'nl2sql' || view === 'smart') ? view : 'rag';
+    $('#ragView').style.display = state.view === 'rag' ? 'flex' : 'none';
+    $('#smartView').style.display = state.view === 'smart' ? 'flex' : 'none';
+    $('#nl2sqlView').style.display = state.view === 'nl2sql' ? 'flex' : 'none';
+    $('#modeSeg').style.display = state.view === 'rag' ? '' : 'none';
+    $('#evalBtn').style.display = state.view === 'rag' ? '' : 'none';
+    $('#statusPill').style.display = state.view === 'rag' ? '' : 'none';
+    Array.prototype.forEach.call($('#entrySeg').children, function(b){
+      b.classList.toggle('on', b.getAttribute('data-view') === state.view);
+    });
+    var title = '运维知识库 RAG 问答<small>Spring AI Alibaba · 本地 Qwen 2.5 7B · 可切换 DeepSeek</small>';
+    if (state.view === 'smart') {
+      title = '智能问答<small>纯大模型多轮对话 · 不检索知识库 · 不调用工具</small>';
+    } else if (state.view === 'nl2sql') {
+      title = '智能问数<small>自然语言 → 只读 SQL → 运维指标结果</small>';
+    }
+    $('.page-title').innerHTML = title;
+    save();
+  }
+  function fmtCell(v){
+    if (v == null) return '<span class="nq-null">NULL</span>';
+    return esc(typeof v === 'object' ? JSON.stringify(v) : String(v));
+  }
+  function renderNl2Result(r){
+    var h = '<div class="result-card">' +
+      '<div class="result-head">' + icon('i-db') + '<span>查询结果</span>' +
+      '<span class="tag">' + fmtMs(r.elapsedMs) + '</span>' +
+      '<span class="tag">' + (r.rowCount || 0) + ' 行</span></div>' +
+      '<div class="sec-title">生成的 SQL（已做白名单与行数校验）</div>' +
+      '<pre class="sql-box"><code>' + esc(r.sql) + '</code></pre>';
+    if (r.columns && r.columns.length) {
+      h += '<div class="sec-title">数据</div><div class="table-wrap"><table class="result-table"><thead><tr>' +
+        r.columns.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') +
+        '</tr></thead><tbody>' +
+        r.rows.map(function(row){
+          return '<tr>' + r.columns.map(function(c){ return '<td>' + fmtCell(row[c]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    } else {
+      h += '<div class="empty">查询成功，但没有返回数据行</div>';
+    }
+    $('#nl2sqlResult').innerHTML = h + '</div>';
+    requestAnimationFrame(function(){ $('#nl2sqlScroll').scrollTop = $('#nl2sqlScroll').scrollHeight; });
+  }
+  function askNl2Sql(text){
+    if (state.nl2Busy || !text.trim()) return;
+    state.nl2Busy = true;
+    $('#nl2sqlSendBtn').disabled = true;
+    $('#nl2sqlInput').value = '';
+    $('#nl2sqlResult').innerHTML = '<div class="thinking"><div class="think-dots"><i></i><i></i><i></i></div>' +
+      '<span>正在生成 SQL 并查询…（本机模型可能需要 30–60 秒）</span></div>';
+    api('/api/nl2sql/query', {
+      method:'POST', body: JSON.stringify({ question: text.trim() })
+    }).then(function(r){
+      renderNl2Result(r);
+    }).catch(function(e){
+      $('#nl2sqlResult').innerHTML = '<div class="bubble error">' + esc(e.message) + '</div>';
+    }).then(function(){
+      state.nl2Busy = false;
+      $('#nl2sqlSendBtn').disabled = false;
+    });
+  }
+
   /* ---------- 事件绑定 ---------- */
   function bind(){
     $('#newBtn').onclick = function(){ newSession(); };
@@ -811,6 +1150,26 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
       save();
       toast(state.mode === 'react' ? '已切到 ReAct 编排（7B 可能降级）' : '已切到单次生成模式');
     };
+    $('#entrySeg').onclick = function(e){
+      var b = e.target.closest('[data-view]');
+      if (!b) return;
+      applyView(b.getAttribute('data-view'));
+      if (state.view === 'nl2sql') $('#nl2sqlInput').focus();
+      if (state.view === 'smart') $('#smartInput').focus();
+    };
+    $('#smartSendBtn').onclick = function(){ askSmart($('#smartInput').value); };
+    $('#smartInput').onkeydown = function(e){
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askSmart($('#smartInput').value); }
+    };
+    $('#backToRagBtn').onclick = function(){ applyView('rag'); };
+    $('#nl2sqlExamples').onclick = function(e){
+      var ex = e.target.closest('[data-nq]');
+      if (ex) askNl2Sql(ex.getAttribute('data-nq'));
+    };
+    $('#nl2sqlSendBtn').onclick = function(){ askNl2Sql($('#nl2sqlInput').value); };
+    $('#nl2sqlInput').onkeydown = function(e){
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askNl2Sql($('#nl2sqlInput').value); }
+    };
     $('#sendBtn').onclick = function(){ send($('#input').value); };
     $('#input').onkeydown = function(e){
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#input').value); }
@@ -832,10 +1191,11 @@ td code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:11px;
   }
 
   /* ---------- 启动 ---------- */
-  load(); applyTheme(); bind(); renderSessions(); renderChat();
+  load(); applyTheme(); bind(); renderSessions(); renderChat(); renderSmartChat(); renderNl2Examples();
   Array.prototype.forEach.call($('#modeSeg').children, function(x){
     x.classList.toggle('on', x.getAttribute('data-mode') === state.mode);
   });
+  applyView(state.view);
   refreshStatus(); loadConfig();
   setInterval(refreshStatus, 30000);
 })();

@@ -17,6 +17,7 @@ import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /**
  * AI 组件装配：模型接入 / 向量库 / RAG Advisor / 多轮记忆 Advisor。
@@ -78,6 +79,9 @@ public class AiConfig {
                 回答：
                 """);
 
+        // 教学要点：Advisor 是 Spring AI 的模块化 RAG 管线——检索器 + 上下文增强器。
+        log.info("初始化 RAG Advisor topK={}, similarityThreshold={}, allowEmptyContext=true",
+                props.getTopK(), props.getSimilarityThreshold());
         return RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(VectorStoreDocumentRetriever.builder()
                         .vectorStore(vectorStore)
@@ -103,6 +107,7 @@ public class AiConfig {
      * simple 模式走这里，一次 LLM 调用完成问答；react 模式改用 ReactAgent + 工具，不经过此 Bean 的 Advisor。
      */
     @Bean
+    @Primary
     public ChatClient chatClient(ChatModel chatModel,
                                  MessageChatMemoryAdvisor memoryAdvisor,
                                  RetrievalAugmentationAdvisor ragAdvisor) {
@@ -110,6 +115,37 @@ public class AiConfig {
         return ChatClient.builder(chatModel)
                 .defaultAdvisors(memoryAdvisor, ragAdvisor)
                 .build();
+    }
+
+    /**
+     * 智能问数专用 ChatClient：不挂任何 Advisor。
+     *
+     * <p>关键隔离：RAG Advisor 会把 9 篇运维文档拼进 prompt，问数场景只需要表结构，
+     * 挂上 RAG 会污染 SQL 生成；Memory Advisor 也会把上一轮问答带进来造成 SQL 漂移。
+     * 因此独立建一个裸 ChatClient，通过 @Qualifier 注入，原 RAG 链路完全不受影响。</p>
+     */
+    @Bean("nl2sqlChatClient")
+    public ChatClient nl2sqlChatClient(ChatModel chatModel) {
+        log.info("初始化 NL2SQL ChatClient, ChatModel={}", chatModel.getClass().getSimpleName());
+        return ChatClient.builder(chatModel).build();
+    }
+
+    /** 智能问答降级链路专用：无 Advisor 的裸 ChatClient，只做"工具数据 → 结论"的总结。 */
+    @Bean("toolSummaryChatClient")
+    public ChatClient toolSummaryChatClient(ChatModel chatModel) {
+        return ChatClient.builder(chatModel).build();
+    }
+
+    /**
+     * 智能问答专用（纯大模型对话）：只挂多轮记忆 Advisor，不挂 RAG、不挂任何工具。
+     *
+     * <p>与 RAG 链路的隔离：共用同一个 ChatMemory Bean，但靠 conversationId 前缀（smart-）区分，
+     * 因此智能问答的多轮记忆不会污染知识库会话。无召回片段、无工具轨迹、无降级概念。</p>
+     */
+    @Bean("freeChatClient")
+    public ChatClient freeChatClient(ChatModel chatModel, MessageChatMemoryAdvisor memoryAdvisor) {
+        log.info("初始化 freeChatClient（纯大模型对话，仅记忆 Advisor）");
+        return ChatClient.builder(chatModel).defaultAdvisors(memoryAdvisor).build();
     }
 
     /*@Bean(name = "chatClient2")
